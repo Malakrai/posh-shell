@@ -62,11 +62,6 @@ int main(int argc, char **argv)
 {
   alias_hm = hm_create();
   setenv("PATH", "/bin", 1);
-  if (argc > 2)
-  {
-    posh_warn(INVALID_POSH_USE);
-    return EXIT_FAILURE;
-  }
   switch (argc)
   {
     case 1:
@@ -76,6 +71,8 @@ int main(int argc, char **argv)
       rc = batch_main(argv[1]);
       break;
     default:
+      posh_warn(INVALID_POSH_USE);
+      rc = EXIT_FAILURE;
       break;
   }
   posh_free();
