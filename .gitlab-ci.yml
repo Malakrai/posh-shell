@@ -1,0 +1,8 @@
+image: gcc
+
+main-job:
+  script:
+    - cd tests
+    - ./run-tests.sh -c | tee results.txt
+    - 'grep "^test" results.txt | sed -E "s/test ([0-9]+: ).*(incorrect|passed)/\1\2/" | uniq | awk "/passed/{N+=1}END{print \"passed\", 100*N/NR}"'
+  coverage: /passed \d+(?:\.\d+)?/
