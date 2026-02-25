@@ -2,19 +2,17 @@
 
 * **Due Dates**: Unless otherwise communicated, projects will be released by
   and due on the matching dates from the
-  [recap](>coll/l-inp/polytech/os/ostep-based).
+  [recap](https://gitlab.univ-lorraine.fr/coll/l-inp/polytech/os/ostep-based/-/blob/2025/main/README.md#recap-calendar_spiral).
 
 * **Collaboration**: The OS course has individual and team projects. For
   individual projects, all work must be your own. For team projects, all work
   must be completed by members of the team. Copying code is considered
   cheating. [Read
-  this](>coll/l-inp/polytech/os/ostep-based#lying_face-a-note-on-academic-misconduct)
+  this](https://gitlab.univ-lorraine.fr/coll/l-inp/polytech/os/ostep-based/-/blob/2025/main/README.md#lying_face-a-note-on-academic-misconduct)
   for more information on what is okay and what is not. Please help us all have
   a good semester by not doing this.
 
-* **Questions**: We will use [GitLab
-  issues](https://gitlab.univ-lorraine.fr/coll/l-inp/polytech/os/solo-project/-/issues)
-  for all project questions.
+* **Questions**: We will use GitLab issues for all project questions.
 
 * **Environment**: All tests will be run from the GitLab runner environment,
   which is a linux environment.
