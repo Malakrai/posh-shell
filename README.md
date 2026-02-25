@@ -22,7 +22,7 @@ Follow the suggested [workflow](Workflow.md) for development of your solution.
 
 ## Project Instructions
 
-> [!warning] **⚠️This project will be checked for memory leaks!⚠️**
+> [!warning] ⚠️This project will be checked for memory leaks!⚠️
 >
 > - Your shell must properly free all allocated memory before exiting.
 > - Use tools like `valgrind` or `gcc --sanitize=address` to check for memory
@@ -76,7 +76,8 @@ components are working together correctly.
 > // This works because we have defined CMD_NOT_FOUND in posh.h as
 > #define CMD_NOT_FOUND "Command not found or not an executable: %s\n"
 > // We have setup the posh_warn as a wrapper around vfprintf to print to
-> // let you use string formatting with it. ```
+> // let you use string formatting with it.
+> ```
 >
 > *Sidenote:* I call it `posh_warn` because even if something goes wrong with a
 > command, the shell doesn't actually "crash" or "fail", it just prints a
