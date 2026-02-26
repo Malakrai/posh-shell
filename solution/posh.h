@@ -34,12 +34,6 @@
 #define HISTORY_INVALID_ARG "Invalid argument passed to history\n"
 
 /**************************************************
- * Modes of Execution
- *************************************************/
-void interactive_main(void); /* Print prompt and wait for user input */
-int batch_main(const char *script_file); /* Read a commands from script_file line by line */
-
-/**************************************************
  * Parsing
  *************************************************/
 void parseline_no_subst(const char *cmdline, char **argv, int *argc);
