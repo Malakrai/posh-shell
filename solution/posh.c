@@ -60,51 +60,16 @@ void posh_warn(const char *msg, ...)
  */
 int main(int argc, char **argv)
 {
+  if (argc > 2)
+  {
+    posh_warn(INVALID_POSH_USE);
+    return EXIT_FAILURE;
+  }
   alias_hm = hm_create();
   setenv("PATH", "/bin", 1);
-  switch (argc)
-  {
-    case 1:
-      interactive_main();
-      break;
-    case 2:
-      rc = batch_main(argv[1]);
-      break;
-    default:
-      posh_warn(INVALID_POSH_USE);
-      rc = EXIT_FAILURE;
-      break;
-  }
+  // TODO: Implement interactive/batch mode here
   posh_free();
   return rc;
-}
-
-/***************************************************
- * Modes of Execution
- ***************************************************/
-
-/**
- * @Brief Interactive mode: print prompt and wait for user input
- * execute the given input and repeat
- */
-void interactive_main(void)
-{
-  // TODO: Implement interactive mode here
-}
-
-/**
- * @Brief Batch mode: read commands from script file line by line
- * execute each command and repeat until EOF
- *
- * @param script_file Path to the script file
- * @return EXIT_SUCCESS(0) on success, EXIT_FAILURE(1) on error
- */
-
-int batch_main(const char *script_file)
-{
-  // TODO: Implement batch mode here
-  printf("%s\n",script_file);
-  return 0;
 }
 
 /***************************************************
