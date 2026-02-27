@@ -47,7 +47,8 @@ looks for executables.
 > directories, it runs that file. If it doesn't find the file in any of these
 > directories, it prints an error message.
 >
-> > [!tip] Look into the `getenv()` function to get the value of the `PATH` (or
+> > [!tip]
+> > Look into the `getenv()` function to get the value of the `PATH` (or
 > > any other) environment variable. `access()` with the `X_OK` flag can help
 > > you check if a file exists and if you have permissions to execute it.
 
