@@ -94,3 +94,9 @@ would recommend testing your shell with a variety of commands to ensure it
 works as expected. Try combining different features and see if your shell is
 handling them correctly.
 
+> [!note] Competitive Grading
+> - 9% of your grade is about how fast your shell runs a performance test suite, compared to the other groups' shells;
+> - 9% of your grade is about how small a memory footprint your shell runs a stress test suite, compared to the other groups' shells.
+>
+> For instance, be the fastest of the 10 shells and get the 9%; be the slowest and get 0 out of that 9%.
+> The rest of the grade is about passing as much tests as possible.
