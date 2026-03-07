@@ -19,5 +19,16 @@ DynamicArray* da_create(size_t init_capacity){
 
 // Add element to Dynamic Array at the end. Handles resizing if necessary
 void da_put(DynamicArray *da, const char* val){
-    
+    if ((*da).size < (*da).capacity) {
+        (*da).data[(*da).size]=strdup(val);
+    }
+    else if ((*da).size == (*da).capacity) {
+        (*da).data = realloc((*da).data, (*da).capacity*2*sizeof(char*));  //(*da).capacity+1) * sizeof(char*) fonctionne mais c'est lent
+        if ((*da).data == NULL) {
+            exit(-1);
+        }
+        (*da).data[(*da).size]=strdup(val);                                                                
+        (*da).capacity*=2; 
+    }
+    (*da).size++;
 }
