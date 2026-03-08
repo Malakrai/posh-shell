@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 
+
 // Create a new DynamicArray with given initial capacity
 DynamicArray* da_create(size_t init_capacity){
     DynamicArray *da = malloc(sizeof(DynamicArray));    
@@ -31,4 +32,24 @@ void da_put(DynamicArray *da, const char* val){
         (*da).capacity*=2; 
     }
     (*da).size++;
+}
+
+
+// Get element at an index (NULL if not found)
+char *da_get(DynamicArray *da, const size_t ind){
+    if (ind >= (*da).size) {return NULL;}
+    else {return (*da).data[ind];}
+}
+
+
+// Delete Element at an index (handles packing)
+void da_delete(DynamicArray *da, const size_t ind){
+    if (ind >= (*da).size) {return;}
+    else{
+        free((*da).data[ind]);
+        for (int i=ind;i<(*da).size;i++){
+            (*da).data[i] = (*da).data[i+1]; 
+        }
+        (*da).size -= 1;
+    }
 }
