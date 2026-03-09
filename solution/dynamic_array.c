@@ -53,3 +53,21 @@ void da_delete(DynamicArray *da, const size_t ind){
         (*da).size -= 1;
     }
 }
+
+
+// Print Elements line after line
+void da_print(DynamicArray *da){
+    for (int i=0;i<(*da).size;i++){
+        printf("%s\n",(*da).data[i]);
+    }
+}
+
+
+// Free whole DynamicArray
+void da_free(DynamicArray *da){
+    for (int i=0;i<(*da).size;i++) {
+        free((*da).data[i]);
+    }
+    free((*da).data);
+    free(da);
+}
