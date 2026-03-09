@@ -13,6 +13,12 @@ int rc;
 HashMap *alias_hm = NULL;
 
 /***************************************************
+ * Forward declarations
+ ***************************************************/
+static void dispatch(char **argv, int argc, const char *cmdline);
+static void run_shell(FILE *input, int interactive);
+
+/***************************************************
  * Helper Functions
  ***************************************************/
 /**
@@ -67,9 +73,104 @@ int main(int argc, char **argv)
   }
   alias_hm = hm_create();
   setenv("PATH", "/bin", 1);
-  // TODO: Implement interactive/batch mode here
+
+  if (argc == 2)
+  {
+    /* Batch mode: read commands from file */
+    FILE *f = fopen(argv[1], "r");
+    if (!f)
+    {
+      perror("fopen");
+      posh_free();
+      return EXIT_FAILURE;
+    }
+    run_shell(f, 0);
+    fclose(f);
+  }
+  else
+  {
+    /* Interactive mode: read commands from stdin */
+    run_shell(stdin, 1);
+  }
+
   posh_free();
   return rc;
+}
+
+/***************************************************
+ * Shell Loop
+ ***************************************************/
+
+/**
+ * @Brief Main shell read loop.
+ * In interactive mode, prints the prompt before each read.
+ * In batch mode, reads silently from the file.
+ *
+ * @param input      The input stream (stdin or a batch file)
+ * @param interactive 1 if interactive mode, 0 if batch
+ */
+static void run_shell(FILE *input, int interactive)
+{
+  char line[MAX_LINE];
+  char *argv[MAX_ARGS + 1];
+  int argc;
+
+  while (1)
+  {
+    if (interactive)
+    {
+      printf(PROMPT);
+      fflush(stdout);
+    }
+
+    if (!fgets(line, MAX_LINE, input))
+    {
+      if (interactive && !feof(input))
+        fprintf(stderr, "fgets error\n");
+      break;
+    }
+
+    parseline_no_subst(line, argv, &argc);
+    if (argc == 0)
+      continue;
+
+    dispatch(argv, argc, line);
+
+    /* Free parsed arguments (exit builtin frees its own before calling clean_exit) */
+    for (int i = 0; i < argc; i++)
+      free(argv[i]);
+  }
+}
+
+/**
+ * @Brief Dispatch a parsed command to the appropriate handler.
+ *
+ * @param argv    Parsed argument array (NULL-terminated)
+ * @param argc    Number of arguments
+ * @param cmdline Original unparsed command line (needed for pipeline detection)
+ */
+static void dispatch(char **argv, int argc, const char *cmdline)
+{
+  /* --- Built-in: exit --- */
+  if (strcmp(argv[0], "exit") == 0)
+  {
+    if (argc > 1)
+    {
+      posh_warn(INVALID_EXIT_USE);
+      return;
+    }
+    /* Free args before exiting since the loop won't get a chance to */
+    for (int i = 0; i < argc; i++)
+      free(argv[i]);
+    clean_exit(rc);
+  }
+
+  /* TODO: handle remaining built-ins (alias, unalias, which, path, cd, history) */
+
+  /* TODO: detect '|' in cmdline and call execute_pipeline(cmdline) */
+
+  /* TODO: call execute_command(argv) for simple external commands */
+  (void)cmdline; /* suppress unused-parameter warning until TODO is filled */
 }
 
 /***************************************************
