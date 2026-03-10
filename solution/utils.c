@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "posh.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -155,8 +156,7 @@ int posh_run_external(char *const argv[])
   char *exe = posh_resolve_executable(argv[0]);
   if (!exe)
   {
-    // spec: Command not found or not executable: %s\n
-    fprintf(stderr, "Command not found or not executable: %s\n", argv[0]);
+    fprintf(stderr, CMD_NOT_FOUND, argv[0]);
     return 127;
   }
 
@@ -173,10 +173,7 @@ int posh_run_external(char *const argv[])
     // child
     execv(exe, argv);
 
-    // si execv retourne => erreur
-    // spec: utiliser perror("...") possible, mais message demandé
-    // On respecte la spec de base:
-    fprintf(stderr, "Command not found or not executable: %s\n", argv[0]);
+    fprintf(stderr, CMD_NOT_FOUND, argv[0]);
     _exit(127);
   }
 
