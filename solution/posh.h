@@ -34,6 +34,11 @@
 #define HISTORY_INVALID_ARG "Invalid argument passed to history\n"
 
 /**************************************************
+ * Global state
+ *************************************************/
+extern int rc;
+
+/**************************************************
  * Parsing
  *************************************************/
 void parseline_no_subst(const char *cmdline, char **argv, int *argc);

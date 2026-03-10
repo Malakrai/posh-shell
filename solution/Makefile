@@ -5,7 +5,7 @@ CFLAGS-dbg = $(CFLAGS-common) -Og -ggdb
 TARGET = posh
 
 # Source files
-SRC = posh.c dynamic_array.c utils.c hash_map.c
+SRC = posh.c dynamic_array.c utils.c hash_map.c pipeline.c
 
 # Build directories
 BUILDDIR = build
