@@ -1,0 +1,17 @@
+e: aliased to 'echo'
+alias: posh builtin
+which: posh builtin
+path: posh builtin
+cd: posh builtin
+history: posh builtin
+exit: posh builtin
+unalias: posh builtin
+echo: found at /bin/echo
+cat: found at /bin/cat
+/bin/echo: found at /bin/echo
+./notarealfile: not found
+notacommand: not found
+e: aliased to 'exit'
+echo: not found
+cat: not found
+echo: found at /bin/echo
