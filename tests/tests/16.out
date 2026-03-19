@@ -1,0 +1,23 @@
+posh> posh> /tmp
+posh> posh> posh> posh> posh> 1
+posh> posh> file1.txt file2.txt
+posh> 1
+posh> show_files: aliased to 'echo file1.txt file2.txt'
+posh> posh> posh> /bin:/usr/bin
+posh> /bin
+/usr/bin
+posh> posh> cd: posh builtin
+posh> cd_home: aliased to 'cd ~'
+posh> "Current directory:"
+posh> /tmp
+posh> 1
+posh> posh> /tmp
+posh> posh> 1
+posh> show_path | tr ':' '\n'
+posh> posh> show_files: not found
+posh> cd_home = 'cd ~'
+count_lines = 'wc -l'
+list_dirs = 'echo dir1 dir2 dir3'
+ll = 'echo item1 item2 item3'
+show_path = 'path'
+posh> 

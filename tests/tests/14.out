@@ -1,0 +1,37 @@
+hello
+grep_result
+5
+ll: aliased to 'echo hello'
+grep_c: aliased to 'echo grep_result'
+alias ll = 'echo hello'
+alias grep_c = 'echo grep_result'
+alias count = 'echo 5'
+ll
+grep_c
+count
+which ll
+which grep_c
+ll: aliased to 'echo goodbye'
+goodbye
+grep_c
+alias ll = 'echo goodbye'
+grep_c: not found
+count = 'echo 5'
+ll = 'echo goodbye'
+alias ll = 'echo hello'
+alias grep_c = 'echo grep_result'
+alias count = 'echo 5'
+ll
+grep_c
+count
+which ll
+which grep_c
+history
+alias ll = 'echo goodbye'
+which ll
+ll
+history 5
+history 10
+unalias grep_c
+which grep_c
+alias
