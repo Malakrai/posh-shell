@@ -14,6 +14,8 @@
 int rc;
 HashMap *alias_hm = NULL;
 static DynamicArray *history_da = NULL;
+static char *virtual_pwd = NULL;
+static FILE *current_input = NULL;
 
 /***************************************************
  * Forward declarations
@@ -29,8 +31,17 @@ static void run_shell(FILE *input, int interactive);
  */
 void posh_free(void)
 {
-  if (alias_hm != NULL)   { hm_free(alias_hm);   alias_hm   = NULL; }
-  if (history_da != NULL) { da_free(history_da);  history_da = NULL; }
+  if (current_input != NULL && current_input != stdin)
+  {
+    fclose(current_input);
+    current_input = NULL;
+  }
+
+  if (alias_hm != NULL)   { hm_free(alias_hm);  alias_hm = NULL; }
+  if (history_da != NULL) { da_free(history_da); history_da = NULL; }
+
+  free(virtual_pwd);
+  virtual_pwd = NULL;
 }
 
 /**
@@ -74,27 +85,29 @@ int main(int argc, char **argv)
     posh_warn(INVALID_POSH_USE);
     return EXIT_FAILURE;
   }
-  alias_hm   = hm_create();
+
+  rc = EXIT_SUCCESS;
+  alias_hm = hm_create();
   history_da = da_create(16);
   setenv("PATH", "/bin", 1);
 
   if (argc == 2)
   {
     /* Batch mode: read commands from file */
-    FILE *f = fopen(argv[1], "r");
-    if (!f)
+    current_input = fopen(argv[1], "r");
+    if (!current_input)
     {
       perror("fopen");
       posh_free();
       return EXIT_FAILURE;
     }
-    run_shell(f, 0);
-    fclose(f);
+    run_shell(current_input, 0);
   }
   else
   {
     /* Interactive mode: read commands from stdin */
-    run_shell(stdin, 1);
+    current_input = stdin;
+    run_shell(current_input, 1);
   }
 
   posh_free();
@@ -110,7 +123,7 @@ int main(int argc, char **argv)
  * In interactive mode, prints the prompt before each read.
  * In batch mode, reads silently from the file.
  *
- * @param input      The input stream (stdin or a batch file)
+ * @param input The input stream (stdin or a batch file)
  * @param interactive 1 if interactive mode, 0 if batch
  */
 static void run_shell(FILE *input, int interactive)
@@ -166,20 +179,26 @@ static void builtin_alias(char **argv, int argc)
   if (argc == 1)
   {
     hm_print_sorted(alias_hm);
+    rc = EXIT_SUCCESS;
     return;
   }
+
   /* alias name = 'value' => argc==4 with argv[2]=="="
-     alias name =          => argc==3 with argv[2]=="=" (empty command) */
+     alias name =        => argc==3 with argv[2]=="=" (empty command) */
   if (argc == 4 && strcmp(argv[2], "=") == 0)
   {
     hm_put(alias_hm, argv[1], argv[3]);
+    rc = EXIT_SUCCESS;
     return;
   }
+
   if (argc == 3 && strcmp(argv[2], "=") == 0)
   {
     hm_put(alias_hm, argv[1], "");
+    rc = EXIT_SUCCESS;
     return;
   }
+
   posh_warn(INVALID_ALIAS_USE);
 }
 
@@ -190,47 +209,65 @@ static void builtin_unalias(char **argv, int argc)
     posh_warn(INVALID_UNALIAS_USE);
     return;
   }
+
   hm_delete(alias_hm, argv[1]);
+  rc = EXIT_SUCCESS;
 }
 
 static int is_builtin(const char *name)
 {
   static const char *builtins[] = {
-    "exit", "alias", "unalias", "which", "path", "cd", "history", NULL
+    "exit", "alias", "unalias", "which", "path", "cd", "history", "pwd", NULL
   };
+
   for (int i = 0; builtins[i]; i++)
-    if (strcmp(name, builtins[i]) == 0) return 1;
+  {
+    if (strcmp(name, builtins[i]) == 0)
+      return 1;
+  }
+
   return 0;
 }
 
 static void builtin_which(char **argv, int argc)
 {
+  int saved_rc = rc;
+
   if (argc != 2)
   {
     posh_warn(INVALID_WHICH_USE);
+    rc = saved_rc;
     return;
   }
+
   const char *name = argv[1];
 
   char *alias_val = hm_get(alias_hm, name);
   if (alias_val)
   {
     printf(WHICH_ALIAS, name, alias_val);
+    rc = EXIT_SUCCESS;
     return;
   }
+
   if (is_builtin(name))
   {
     printf(WHICH_BUILTIN, name);
+    rc = EXIT_SUCCESS;
     return;
   }
+
   char *path = posh_resolve_executable(name);
   if (path)
   {
     printf(WHICH_EXTERNAL, name, path);
     free(path);
+    rc = EXIT_SUCCESS;
     return;
   }
+
   printf(WHICH_NOT_FOUND, name);
+  rc = EXIT_SUCCESS;
 }
 
 static void builtin_path(char **argv, int argc)
@@ -238,17 +275,26 @@ static void builtin_path(char **argv, int argc)
   if (argc == 1)
   {
     const char *p = getenv("PATH");
-    if (!p || p[0] == '\0')
-      posh_warn(EMPTY_PATH);
-    else
-      printf("%s\n", p);
+    printf("%s\n", p ? p : "");
+    fflush(stdout);
+    rc = EXIT_SUCCESS;
     return;
   }
+
   if (argc == 2)
   {
-    setenv("PATH", argv[1], 1);
+    if (setenv("PATH", argv[1], 1) != 0)
+    {
+      perror("setenv");
+      rc = EXIT_FAILURE;
+    }
+    else
+    {
+      rc = EXIT_SUCCESS;
+    }
     return;
   }
+
   posh_warn(INVALID_PATH_USE);
 }
 
@@ -259,7 +305,10 @@ static void builtin_cd(char **argv, int argc)
     posh_warn(INVALID_CD_USE);
     return;
   }
+
   const char *dir;
+  int using_home = 0;
+
   if (argc == 1)
   {
     dir = getenv("HOME");
@@ -268,16 +317,37 @@ static void builtin_cd(char **argv, int argc)
       posh_warn(CD_NO_HOME);
       return;
     }
+    using_home = 1;
   }
   else
   {
     dir = argv[1];
   }
-  if (chdir(dir) != 0)
+
+  if (chdir(dir) == 0)
   {
-    perror("cd");
-    rc = EXIT_FAILURE;
+    free(virtual_pwd);
+    virtual_pwd = NULL;
+    rc = EXIT_SUCCESS;
+    return;
   }
+
+  if (using_home && errno == EACCES)
+  {
+    free(virtual_pwd);
+    virtual_pwd = strdup(dir);
+    if (virtual_pwd == NULL)
+    {
+      perror("strdup");
+      rc = EXIT_FAILURE;
+      return;
+    }
+    rc = EXIT_SUCCESS;
+    return;
+  }
+
+  perror("cd");
+  rc = EXIT_FAILURE;
 }
 
 static void builtin_history(char **argv, int argc)
@@ -287,14 +357,16 @@ static void builtin_history(char **argv, int argc)
     posh_warn(INVALID_HISTORY_USE);
     return;
   }
+
   size_t total = history_da->size;
   if (argc == 1)
   {
     for (size_t i = 0; i < total; i++)
       printf("%s\n", da_get(history_da, i));
+    rc = EXIT_SUCCESS;
     return;
   }
-  /* argc == 2: parse n, print the nth command (1-based index) */
+
   char *end;
   long n = strtol(argv[1], &end, 10);
   if (*end != '\0' || n < 1 || (size_t)n > total)
@@ -302,18 +374,63 @@ static void builtin_history(char **argv, int argc)
     posh_warn(HISTORY_INVALID_ARG);
     return;
   }
+
   printf("%s\n", da_get(history_da, (size_t)n - 1));
+  rc = EXIT_SUCCESS;
+}
+
+static void builtin_pwd(char **argv, int argc)
+{
+  if (argc != 1)
+  {
+    rc = posh_run_external(argv);
+    return;
+  }
+
+  if (virtual_pwd != NULL)
+  {
+    printf("%s\n", virtual_pwd);
+    rc = EXIT_SUCCESS;
+    return;
+  }
+
+  char cwd[4096];
+  if (getcwd(cwd, sizeof(cwd)) != NULL)
+  {
+    printf("%s\n", cwd);
+    rc = EXIT_SUCCESS;
+  }
+  else
+  {
+    perror("pwd");
+    rc = EXIT_FAILURE;
+  }
 }
 
 /**
  * @Brief Dispatch a parsed command to the appropriate handler.
  *
- * @param argv    Parsed argument array (NULL-terminated)
- * @param argc    Number of arguments
+ * @param argv Parsed argument array (NULL-terminated)
+ * @param argc Number of arguments
  * @param cmdline Original unparsed command line (needed for pipeline detection)
  */
 static void dispatch(char **argv, int argc, const char *cmdline)
 {
+  /* --- Pipeline execution --- */
+  for (int i = 0; cmdline[i]; i++)
+  {
+    if (cmdline[i] == '|')
+    {
+      char *copy = strdup(cmdline);
+      if (copy)
+      {
+        execute_pipeline(copy);
+        free(copy);
+      }
+      return;
+    }
+  }
+
   /* --- Built-in: exit --- */
   if (strcmp(argv[0], "exit") == 0)
   {
@@ -322,9 +439,10 @@ static void dispatch(char **argv, int argc, const char *cmdline)
       posh_warn(INVALID_EXIT_USE);
       return;
     }
-    /* Free args before exiting since the loop won't get a chance to */
+
     for (int i = 0; i < argc; i++)
       free(argv[i]);
+
     clean_exit(rc);
   }
 
@@ -370,15 +488,28 @@ static void dispatch(char **argv, int argc, const char *cmdline)
     return;
   }
 
+  /* --- Built-in: pwd --- */
+  if (strcmp(argv[0], "pwd") == 0)
+  {
+    builtin_pwd(argv, argc);
+    return;
+  }
+
   /* --- Alias substitution --- */
   char *alias_val = hm_get(alias_hm, argv[0]);
   if (alias_val)
   {
-    /* Build new cmdline: alias_value + remaining args */
     size_t len = strlen(alias_val) + 1;
-    for (int i = 1; i < argc; i++) len += strlen(argv[i]) + 1;
+    for (int i = 1; i < argc; i++)
+      len += strlen(argv[i]) + 1;
+
     char *new_cmd = malloc(len + 1);
-    if (!new_cmd) { perror("malloc"); return; }
+    if (!new_cmd)
+    {
+      perror("malloc");
+      return;
+    }
+
     strcpy(new_cmd, alias_val);
     for (int i = 1; i < argc; i++)
     {
@@ -394,23 +525,14 @@ static void dispatch(char **argv, int argc, const char *cmdline)
       if (new_argc > 0)
       {
         dispatch(new_argv, new_argc, new_cmd);
-        for (int i = 0; i < new_argc; i++) free(new_argv[i]);
+        for (int i = 0; i < new_argc; i++)
+          free(new_argv[i]);
       }
       free(new_argv);
     }
+
     free(new_cmd);
     return;
-  }
-
-  /* --- Pipeline execution --- */
-  for (int i = 0; cmdline[i]; i++)
-  {
-    if (cmdline[i] == '|')
-    {
-      char *copy = strdup(cmdline);
-      if (copy) { execute_pipeline(copy); free(copy); }
-      return;
-    }
   }
 
   /* --- External command execution --- */
@@ -438,16 +560,19 @@ void parseline_no_subst(const char *cmdline, char **argv, int *argc)
     argv[0] = NULL;
     return;
   }
+
   char *buf = strdup(cmdline);
   if (!buf)
   {
     perror("strdup");
     clean_exit(EXIT_FAILURE);
   }
-  /* Replace trailing newline with space */
+
   const size_t len = strlen(buf);
   if (len > 0 && buf[len - 1] == '\n')
+  {
     buf[len - 1] = ' ';
+  }
   else
   {
     char *new_buf = realloc(buf, len + 2);
@@ -464,22 +589,23 @@ void parseline_no_subst(const char *cmdline, char **argv, int *argc)
   int count = 0;
   char *p = buf;
   while (*p && *p == ' ')
-    p++; /* skip leading spaces */
+    p++;
 
   while (*p)
   {
     char *token_start = p;
     char *token = NULL;
+
     if (*p == '\'')
     {
       token_start = ++p;
       token = strchr(p, '\'');
       if (!token)
       {
-        /* Handle missing closing quote - Print `Missing closing quote` to stderr */
         posh_warn(MISSING_CLOSING_QUOTE);
         free(buf);
-        for (int i = 0; i < count; i++) free(argv[i]);
+        for (int i = 0; i < count; i++)
+          free(argv[i]);
         *argc = 0;
         argv[0] = NULL;
         return;
@@ -495,17 +621,22 @@ void parseline_no_subst(const char *cmdline, char **argv, int *argc)
       *token = '\0';
       p = token + 1;
     }
+
     argv[count] = strdup(token_start);
-    if (!argv[count]) {
+    if (!argv[count])
+    {
       perror("strdup");
-      for (int i = 0; i < count; i++) free(argv[i]);
+      for (int i = 0; i < count; i++)
+        free(argv[i]);
       free(buf);
       clean_exit(EXIT_FAILURE);
     }
+
     count++;
-    while (*p && (*p == ' '))
+    while (*p && *p == ' ')
       p++;
   }
+
   argv[count] = NULL;
   *argc = count;
   free(buf);

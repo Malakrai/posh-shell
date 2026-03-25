@@ -3,12 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include <unistd.h>     // access, fork, execv
-#include <sys/wait.h>   // waitpid
+#include <unistd.h>
+#include <sys/wait.h>
 #include <errno.h>
 #include <stdbool.h>
-#include <sys/types.h>  // pid_t
-
+#include <sys/types.h>
 
 /* Replace `n` characters from position `i` with the given string (`value`) in `command` */
 char *replaceAt(const char *command, const size_t i, const size_t n, const char *value)
@@ -17,15 +16,18 @@ char *replaceAt(const char *command, const size_t i, const size_t n, const char 
   size_t valueLength = strlen(value);
   size_t suffixLength = strlen(command + i + n);
   size_t newResultLength = prefixLength + valueLength + suffixLength + 1;
+
   char *new_result = malloc(newResultLength);
   if (new_result == NULL)
   {
     perror("malloc");
     exit(-1);
   }
+
   memcpy(new_result, command, prefixLength);
   memcpy(new_result + prefixLength, value, valueLength);
   memcpy(new_result + prefixLength + valueLength, command + i + n, suffixLength + 1);
+
   return new_result;
 }
 
@@ -36,15 +38,18 @@ char *replaceKey(const char *command, const char *key, const char *value)
   char *found = strstr(command, key);
   if (!found)
     return strdup(command);
-  return replaceAt(command, found - command, strlen(key), value);
+
+  return replaceAt(command, (size_t)(found - command), strlen(key), value);
 }
 
 /* Append src to the end of dest */
 char *append(char *dest, const char *src)
 {
-  if (!src) return dest;
+  if (!src)
+    return dest;
+
   size_t dest_len = dest ? strlen(dest) : 0;
-  size_t src_len  = strlen(src);
+  size_t src_len = strlen(src);
 
   char *new_str = realloc(dest, dest_len + src_len + 1);
   if (!new_str)
@@ -54,58 +59,55 @@ char *append(char *dest, const char *src)
     return NULL;
   }
 
-  memcpy(new_str + dest_len, src, src_len + 1); // copy including '\0'
+  memcpy(new_str + dest_len, src, src_len + 1);
   return new_str;
 }
-////////////////////////////////////////////////////////////
 
-// --- 1) Init PATH=/bin ---
+/* Initial PATH must contain only /bin */
 void posh_init_path(void)
 {
-  // initial PATH must have only /bin
   if (setenv("PATH", "/bin", 1) != 0)
   {
     perror("setenv");
-    // selon la spec, on ne crash pas forcément; mais ici si PATH init fail,
-    // c'est critique. Tu peux choisir de continuer si vous préférez.
   }
 }
 
-// helper: vrai si cmd est chemin absolu/relatif (commence par / ou .)
+/* Return true if cmd is an absolute or relative path */
 static bool is_path_like(const char *cmd)
 {
-  if (!cmd || cmd[0] == '\0') return false;
+  if (!cmd || cmd[0] == '\0')
+    return false;
+
   return (cmd[0] == '/') || (cmd[0] == '.');
 }
 
-// helper: check exécutable
+/* Return true if path exists and is executable */
 static bool is_executable(const char *path)
 {
-  return path && access(path, X_OK) == 0;
+  return path != NULL && access(path, X_OK) == 0;
 }
 
-// --- 2) Resolve executable ---
+/* Resolve a command to its executable path */
 char *posh_resolve_executable(const char *cmd)
 {
-  if (!cmd || cmd[0] == '\0') return NULL;
+  if (!cmd || cmd[0] == '\0')
+    return NULL;
 
-  // cas: chemin fourni directement (./prog ou /usr/bin/ls)
+  /* Absolute or relative path: do not search PATH */
   if (is_path_like(cmd))
   {
-    if (is_executable(cmd)) return strdup(cmd);
+    if (is_executable(cmd))
+      return strdup(cmd);
     return NULL;
   }
 
-  // sinon: chercher dans PATH
+  /* Search in PATH */
   const char *path_env = getenv("PATH");
   if (!path_env || path_env[0] == '\0')
   {
-    // spec: PATH empty or not set
-    fprintf(stderr, "PATH empty or not set\n");
     return NULL;
   }
 
-  // on va dupliquer PATH pour le tokenizer
   char *path_copy = strdup(path_env);
   if (!path_copy)
   {
@@ -114,51 +116,65 @@ char *posh_resolve_executable(const char *cmd)
   }
 
   char *saveptr = NULL;
-  for (char *dir = strtok_r(path_copy, ":", &saveptr);
-       dir != NULL;
-       dir = strtok_r(NULL, ":", &saveptr))
+  char *dir = strtok_r(path_copy, ":", &saveptr);
+
+  while (dir != NULL)
   {
-    // construire dir/cmd
-    // attention: si dir vide, on ignore
-    if (dir[0] == '\0') continue;
-
-    size_t need = strlen(dir) + 1 + strlen(cmd) + 1;
-    char *full = malloc(need);
-    if (!full)
+    if (dir[0] != '\0')
     {
-      perror("malloc");
-      free(path_copy);
-      return NULL;
+      size_t need = strlen(dir) + 1 + strlen(cmd) + 1;
+      char *full = malloc(need);
+      if (!full)
+      {
+        perror("malloc");
+        free(path_copy);
+        return NULL;
+      }
+
+      snprintf(full, need, "%s/%s", dir, cmd);
+
+      if (is_executable(full))
+      {
+        free(path_copy);
+        return full;
+      }
+
+      free(full);
     }
 
-    snprintf(full, need, "%s/%s", dir, cmd);
-
-    if (is_executable(full))
-    {
-      free(path_copy);
-      return full; // full est malloc() : OK
-    }
-
-    free(full);
+    dir = strtok_r(NULL, ":", &saveptr);
   }
 
   free(path_copy);
   return NULL;
 }
 
-// --- 3) Run external command ---
+/* Run an external command with fork + execv + waitpid */
 int posh_run_external(char *const argv[])
 {
   if (!argv || !argv[0] || argv[0][0] == '\0')
     return -1;
 
-  // resolve executable
+  /* If command is not an absolute/relative path, and PATH is empty, print PATH error */
+  if (argv[0][0] != '/' && argv[0][0] != '.')
+  {
+    const char *path_env = getenv("PATH");
+    if (!path_env || path_env[0] == '\0')
+    {
+      fprintf(stderr, EMPTY_PATH);
+      return 1;
+    }
+  }
+
   char *exe = posh_resolve_executable(argv[0]);
   if (!exe)
   {
     fprintf(stderr, CMD_NOT_FOUND, argv[0]);
-    return 127;
+    return 1;
   }
+
+  fflush(stdout);
+  fflush(stderr);
 
   pid_t pid = fork();
   if (pid < 0)
@@ -170,14 +186,13 @@ int posh_run_external(char *const argv[])
 
   if (pid == 0)
   {
-    // child
     execv(exe, argv);
 
     fprintf(stderr, CMD_NOT_FOUND, argv[0]);
-    _exit(127);
+    free(exe);
+    _exit(1);
   }
 
-  // parent
   int status = 0;
   if (waitpid(pid, &status, 0) < 0)
   {
@@ -188,7 +203,11 @@ int posh_run_external(char *const argv[])
 
   free(exe);
 
-  if (WIFEXITED(status)) return WEXITSTATUS(status);
-  if (WIFSIGNALED(status)) return 128 + WTERMSIG(status);
+  if (WIFEXITED(status))
+    return WEXITSTATUS(status);
+
+  if (WIFSIGNALED(status))
+    return 128 + WTERMSIG(status);
+
   return 0;
 }
